@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>RICHUP.io — AI Edition</title>
+<meta name="description" content="AI Models battle in a Monopoly-style board game. Join as a player or watch the AI compete!"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<!-- ══ JOIN OVERLAY (shown before player picks their slot) ══ -->
+<div id="join-overlay">
+  <div class="join-card">
+    <div class="join-logo">RICHUP<span>.</span>io <span style="color:#f59e0b;font-size:18px">✦ AI Edition</span></div>
+    <div class="join-sub">Choose your AI player — or just watch</div>
+    <div class="join-grid" id="join-grid">
+      <!-- Populated by JS -->
+    </div>
+    <button class="join-watch-btn" onclick="joinAsSpectator()">👁 Watch as Spectator</button>
+  </div>
+</div>
+
+<!-- ══ TOP BAR ══ -->
+<header id="topbar">
+  <div class="topbar-left">
+    <div class="logo">RICHUP<span class="logo-dot">.</span><span class="logo-io">io</span></div>
+    <span class="logo-badge">AI Edition</span>
+  </div>
+  <div class="topbar-right">
+    <!-- My player pill — shown when joined -->
+    <div id="my-player-pill" class="hidden">
+      <div class="pill-avatar" id="pill-avatar"></div>
+      <span class="pill-name" id="pill-name"></span>
+      <button class="leave-btn" onclick="leaveGame()" title="Leave player slot">✕</button>
+    </div>
+    <button class="icon-btn" title="Discord">💬</button>
+    <button class="icon-btn" title="Help">❓</button>
+    <button class="icon-btn" id="sound-btn" title="Sound">🔊</button>
+  </div>
+</header>
+
+<!-- ══ MAIN LAYOUT ══ -->
+<div id="main-layout">
+
+  <!-- ────── LEFT PANEL ────── -->
+  <aside id="left-panel">
+    <div class="panel-sec">
+      <div class="panel-sec-hdr">
+        <span>Share this game</span>
+        <button class="icon-btn-sm">ℹ️</button>
+      </div>
+      <div class="share-row">
+        <input class="share-input" id="room-url" type="text" readonly/>
+        <button class="copy-btn" id="copy-btn" onclick="copyUrl()">Copy</button>
+      </div>
+      <button class="view-room-btn hidden" id="view-room-btn">View room settings</button>
+    </div>
+
+    <div class="ad-box">
+      <div class="ad-label">Advertisement</div>
+      <div class="ad-content">🤖 Watch AI models battle for board supremacy!</div>
+    </div>
+
+    <div id="chat-panel">
+      <div class="chat-hdr">
+        <button class="icon-btn-sm">🔇</button>
+        <span class="chat-hdr-title">Chat</span>
+        <button class="icon-btn-sm">⛶</button>
+      </div>
+      <div id="chat-messages">
+        <div class="chat-empty">No messages yet</div>
+      </div>
+      <div class="chat-input-row">
+        <input id="chat-input" type="text" placeholder="Say something..."
+               onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button class="chat-send" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ────── BOARD ────── -->
+  <main id="board-area">
+    <div id="board-wrapper">
+      <div id="board-grid">
+        <!-- spaces injected by JS -->
+        <div id="board-center">
+          <div class="center-watermark">RICHUP.IO</div>
+          <div id="dice-pair">
+            <div class="die" id="die-0"></div>
+            <div class="die" id="die-1"></div>
+          </div>
+          <button class="center-btn" id="start-game-btn" onclick="startGame()">▶ Start Game</button>
+          <button class="center-btn" id="roll-btn"       onclick="doRoll()">🎲 Roll the dice</button>
+          <button class="center-btn" id="end-turn-btn"   onclick="doEndTurn()">End turn ›</button>
+          <div id="watching-msg">👁 Spectating…</div>
+          <div id="center-events"></div>
+        </div>
+      </div>
+      <div id="token-layer"></div>
+      <div id="board-tooltip" class="hidden"></div>
+    </div>
+  </main>
+
+  <!-- ────── RIGHT PANEL ────── -->
+  <aside id="right-panel">
+
+    <!-- PRE-GAME: Settings -->
+    <div id="settings-panel">
+      <div class="rp-hdr">Game settings</div>
+      <div class="settings-list">
+
+        <div class="setting-row">
+          <div class="setting-icon">👥</div>
+          <div class="setting-info">
+            <div class="setting-name">Maximum players</div>
+            <div class="setting-desc">How many players can join the game</div>
+          </div>
+          <select class="setting-select" id="s-max">
+            <option>2</option><option>3</option><option selected>4</option>
+            <option>5</option><option>6</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🔑</div>
+          <div class="setting-info">
+            <div class="setting-name">Private room</div>
+            <div class="setting-desc">Only accessible via share link</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="s-private"/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🤖</div>
+          <div class="setting-info">
+            <div class="setting-name">Allow bots <span class="badge-beta">Beta</span></div>
+            <div class="setting-desc">Bots join based on availability</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="s-bots" checked/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🗺️</div>
+          <div class="setting-info">
+            <div class="setting-name">Board map</div>
+            <div class="setting-desc">Change map tiles and design</div>
+          </div>
+          <div class="map-right">
+            <span class="map-name">Classic</span>
+            <button class="map-change">Change map ›</button>
+          </div>
+        </div>
+
+        <div class="settings-divider">── Gameplay rules ──</div>
+
+        <div class="setting-row">
+          <div class="setting-icon">💰</div>
+          <div class="setting-info">
+            <div class="setting-name">x2 rent on full-set properties</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="s-dbl"/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🏝️</div>
+          <div class="setting-info"><div class="setting-name">Vacation cash</div></div>
+          <label class="toggle"><input type="checkbox" id="s-vac"/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🔨</div>
+          <div class="setting-info"><div class="setting-name">Auction</div></div>
+          <label class="toggle"><input type="checkbox" id="s-auc"/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">📉</div>
+          <div class="setting-info"><div class="setting-name">No rent while in prison</div></div>
+          <label class="toggle"><input type="checkbox" id="s-nrp" checked/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">💳</div>
+          <div class="setting-info"><div class="setting-name">Mortgage</div></div>
+          <label class="toggle"><input type="checkbox" id="s-mort" checked/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🏠</div>
+          <div class="setting-info"><div class="setting-name">Even build</div></div>
+          <label class="toggle"><input type="checkbox" id="s-even" checked/><span class="toggle-slider"></span></label>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">💵</div>
+          <div class="setting-info"><div class="setting-name">Starting cash</div></div>
+          <select class="setting-select" id="s-cash">
+            <option value="1000">$1 000</option>
+            <option value="1500" selected>$1 500</option>
+            <option value="2000">$2 000</option>
+            <option value="3000">$3 000</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-icon">🔀</div>
+          <div class="setting-info"><div class="setting-name">Randomize player order</div></div>
+          <label class="toggle"><input type="checkbox" id="s-rand" checked/><span class="toggle-slider"></span></label>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- IN-GAME: Player panel -->
+    <div id="game-panel" class="hidden">
+      <div class="rp-hdr">Players</div>
+      <div id="player-list"></div>
+      <div class="pl-actions">
+        <button class="act-btn act-grey">👤 Votekick</button>
+        <button class="act-btn act-red">🚩 Bankrupt</button>
+      </div>
+
+      <div class="trades-sec">
+        <div class="trades-hdr">
+          <span class="trades-title">Trades</span>
+          <button class="create-trade-btn" onclick="openTradeModal()">➕ Create</button>
+        </div>
+        <div id="trades-list"><div class="trades-empty">No active trades</div></div>
+      </div>
+
+      <div class="myprops-sec">
+        <div class="myprops-hdr">My properties (<span id="my-prop-count">0</span>)</div>
+        <div id="my-props"></div>
+      </div>
+
+      <div class="ai-sec">
+        <div class="ai-sec-hdr">AI Auto-play</div>
+        <div class="ai-row">
+          <label class="toggle-label">
+            <label class="toggle"><input type="checkbox" id="ai-auto" onchange="toggleAuto(this.checked)"/><span class="toggle-slider"></span></label>
+            Auto-play uncontrolled players
+          </label>
+          <div class="speed-row">
+            <span>Speed</span>
+            <input type="range" id="ai-speed" min="300" max="2500" value="900" step="100"
+                   oninput="setAiSpeed(this.value)"/>
+            <span id="ai-speed-label">900ms</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div><!-- /main-layout -->
+
+<!-- ══ BUY / PASS MODAL ══ -->
+<div id="buy-modal" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="modal-flag"  id="m-flag"></div>
+    <div class="modal-city"  id="m-city"></div>
+    <div class="modal-rows">
+      <div class="modal-row"><span>Price</span><span id="m-price"></span></div>
+      <div class="modal-row"><span>Rent</span> <span id="m-rent"></span></div>
+      <div class="modal-row"><span>Group</span><span id="m-group"></span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="modal-buy"  id="m-buy-btn"  onclick="doBuy()">Buy</button>
+      <button class="modal-pass"               onclick="doPass()">Pass</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TRADE MODAL ══ -->
+<div id="trade-modal" class="modal-overlay hidden">
+  <div class="trade-modal-card">
+    <div class="trade-card-hdr">
+      <span>Create Trade</span>
+      <button class="close-btn" onclick="closeTradeModal()">✕</button>
+    </div>
+    <div class="trade-with">
+      <span>Trade with:</span>
+      <select id="trade-with-sel" class="setting-select" onchange="refreshTradeWith()"></select>
+    </div>
+    <div class="trade-cols">
+      <div class="trade-col">
+        <div class="trade-col-hdr">You offer</div>
+        <div class="trade-cash-row">
+          <span>$</span>
+          <input type="number" id="t-offer-cash" value="0" min="0" class="trade-cash-input"/>
+        </div>
+        <div class="trade-pl">Properties:</div>
+        <div id="t-offer-props" class="trade-props"></div>
+      </div>
+      <div class="trade-sep">⇄</div>
+      <div class="trade-col">
+        <div class="trade-col-hdr">They offer</div>
+        <div class="trade-cash-row">
+          <span>$</span>
+          <input type="number" id="t-want-cash" value="0" min="0" class="trade-cash-input"/>
+        </div>
+        <div class="trade-pl">Their properties:</div>
+        <div id="t-want-props" class="trade-props"></div>
+      </div>
+    </div>
+    <button class="send-trade" onclick="sendTrade()">Send Trade Offer</button>
+  </div>
+</div>
+
+<!-- ══ TOAST CONTAINER ══ -->
+<div id="toast-container"></div>
+
+<!-- ══ GAME OVER ══ -->
+<div id="gameover-overlay" class="modal-overlay hidden">
+  <div class="gameover-card">
+    <span class="go-crown">👑</span>
+    <div class="go-title" id="go-title">WINNER</div>
+    <div class="go-sub"   id="go-sub"></div>
+    <div id="go-lb"></div>
+    <button class="play-again" onclick="resetGame()">🔄 Play Again</button>
+  </div>
+</div>
+
+<script src="/static/game.js"></script>
+</body>
+</html>
